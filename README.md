@@ -1,23 +1,19 @@
-# FindBack - Campus Lost & Found
-A workshop MVP. Frontend: React + Vite. Backend: Express + Neon PostgreSQL. AI provider: NVIDIA NIM.
-## Setup
-- Use a dedicated Neon PostgreSQL project and database for the pilot.
-- Copy .env.example to .env on the **server** and add DATABASE_URL (from Neon Console), PILOT_INVITE_CODE and a strong ADMIN_PASSWORD. No secrets in GitHub or frontend.
-- npm install; npm run start for backend, npm run dev for frontend. For a combined deployment run npm run build before npm run start.
-- For Figma Make import the repository, use React/Vite files. A separately hosted backend and a correctly configured VITE_BACKEND_URL are necessary for shared data. Configure trusted origins and session deployment before exposing it cross-origin.
-- Live AI remains disabled until explicitly authorized. Set NVIDIA_API_KEY only in server secrets, sign in using admin password, select model in Super Admin, and enable. Default: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning.
-- Never submit actual IDs, serials, private data or real people's photos during workshop.
-## Demo
-Join on four devices with the same pilot code. Create opposite lost/found reports in same category and approximate date. View suggested matches, submit private identifying detail, manually approve, confirm return from both sides. Dismiss unrelated matches. Enable simulated outage to check the non-AI shortlist. Photos are private and visible only to uploader. Model requests use general report descriptions, not private proof.
-## Status
-Source prepared; runtime deployment, full security review, and acceptance testing still required. Do not treat as production service.
+# FindBack — Campus Lost & Found
 
-For cross-origin hosting set FRONTEND_ORIGIN to the exact Figma Make origin and configure VITE_BACKEND_URL in the frontend. Guest server-issued session bearer tokens are kept in browser sessionStorage, not report data; use HTTPS only. The server-side model key is never sent to the browser.
+## Architecture
+- GitHub: this source repository.
+- Figma Make: React/Vite frontend and static publishing.
+- Neon PostgreSQL: shared data and sessions.
+- Neon Functions: authenticated HTTPS API. No other hosting provider is required by the code.
+- NVIDIA NIM: call only from the server, using an encrypted API key and configurable model.
 
-
-
-## Figma Make deployed backend
-The Neon Function source is in `neon-function/index.mjs`. Use its deployment HTTPS base URL without `/api` or a trailing slash as `VITE_BACKEND_URL`. Its bearer sessions work across separate frontend deployment origins; the database and access codes are server-side. The hosted version currently matches sanitized general text and stores uploaded photos privately; vision processing requires a later privacy-reviewed upload integration. The NVIDIA live key is not configured. Deployment completed but end-to-end behavior has not been tested.
-
-## Current Figma Make backend
-The frontend now defaults to https://findback-campus-api.vercel.app (Vercel serverless API using the existing Neon database). A stale prior Neon Functions `VITE_BACKEND_URL` is ignored. Source and deployment config are provided under `vercel-api/`; do not put server-only env in the frontend. Guest identities use personal six-digit PINs hashed server-side; admin sign-in remains separate.
+## Figma Make
+Pull the latest main branch. Existing .figma/make setup scripts install dependencies, start Vite, build and publish the static site. No database or NVIDIA secret belongs in Make's frontend environment. Vite development proxies /api to the deployed Neon Function; the published frontend calls the public Neon Function directly. Organization sandbox network policies may need the function hostname in the Write allowlist. 
+The published site has separate / and /admin/ HTML entries. Admin password is the server-side administrator credential, not a student PIN. Students enter a name and their own six-digit code. Use the same name and code to rejoin. The code is hashed server-side. Use synthetic workshop data only.
+ 
+## Admin
+Open the published URL with /admin appended. Enter the administrator password. The page shows pilot counts and NVIDIA configuration. Enter an API key and model ID, save; enable live AI only when authorized. The key is encrypted in Neon using a server-only key and is never returned to the browser or stored in browser storage. Default model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning. No live AI is enabled by default. Photo analysis requires explicit consent. AI suggestions are not proof of ownership.
+ 
+## API
+Neon Function source: neon-function/index.mjs. Function receives its database connection from Neon, with ADMIN_PASSWORD, PIN_PEPPER and KEY_ENCRYPTION_SECRET set as server secrets. Never commit secrets. /api/health checks the database connection. The public function host is used only as transport; report, match, and admin routes require an authenticated bearer session. 
+PWA installation requires publishing to an HTTPS origin. Student data and authentication calls are never cached by the service worker. 

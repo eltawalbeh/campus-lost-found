@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 npm run build -- --configLoader runner
-[[ -f dist/index.html ]] || {
-  echo "Expected Vite build output at dist/index.html" >&2
-  exit 1
-}
+[[ -f dist/index.html && -f dist/admin/index.html ]] || { echo 'Expected student and admin entry pages' >&2; exit 1; }
 exec figma make deploy --build-dir dist
