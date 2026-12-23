@@ -1,4 +1,4 @@
-import {randomUUID,randomBytes,createHash,timingSafeEqual} from 'node:crypto';
+import {randomUUID,randomBytes,createHash,timingSafeEqual,scryptSync} from 'node:crypto';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const eq=(a,b)=>typeof a==='string'&&typeof b==='string'&&b.length>0&&timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)));
 const clean=(s,n=300)=>typeof s==='string'?s.trim().slice(0,n):'';
@@ -13,6 +13,7 @@ async function sql(query,params=[]){
   const data=await r.json();return data.rows||[];
 }
 async function quota(id,max){const [r]=await sql('insert into rate_limits(principal,bucket,hits) values($1,$2,1) on conflict(principal,bucket) do update set hits=rate_limits.hits+1 returning hits',[id,Math.floor(Date.now()/60000)]);if(Number(r.hits)>max)fail(429,'Please slow down')}
+const pinHash=(pin,salt)=>scryptSync(pin+(process.env.PIN_PEPPER||''),salt,32).toString('hex');
 const token=req=>req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
 async function auth(req){const t=token(req);if(!t)fail(401,'Join campus first');const [u]=await sql('select m.id,m.name,m.admin from sessions s join members m on m.id=s.member where s.token=$1 and s.expires>now()',[hash(t)]);if(!u)fail(401,'Join campus first');await quota(u.id,100);return u}
 async function body(req){const n=Number(req.headers.get('content-length')||0);if(n>3500000)fail(413,'Upload too large');const text=await req.text();if(text.length>3500000)fail(413,'Upload too large');try{return JSON.parse(text)}catch{fail(400,'Invalid request')}}
@@ -39,11 +40,29 @@ async function route(req){
  const path=new URL(req.url).pathname.replace(/\/$/,'')||'/',method=req.method;
  if(method==='GET'&&(path==='/'||path==='/api/health'))return {ok:true,service:'FindBack Campus API'};
  if(path==='/api/join'&&method==='POST'){
-   const b=await body(req),name=clean(b.name,40),admin=eq(b.code,process.env.ADMIN_PASSWORD);
-   await quota('join-global',30);
-   if(!name||(!admin&&!eq(b.code,process.env.PILOT_INVITE_CODE)))fail(403,'Invalid access code');
-   const id=randomUUID(),t=randomBytes(32).toString('hex');
-   await sql("with m as (insert into members(id,name,admin) values($1,$2,$3) returning id) insert into sessions(token,member,expires) select $4,id,now()+interval '7 days' from m",[id,name,admin,hash(t)]);
+   const b=await body(req),name=clean(b.name,40),mode=b.mode||'guest';
+   if(!name)fail(400,'Enter your name');
+   await quota('join-global',60);
+   const key=name.normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+   await quota('join:'+hash(key),5);
+   let id,admin=false;
+   if(mode==='admin'){
+     if(!eq(b.code,process.env.ADMIN_PASSWORD))fail(403,'Invalid administrator password');
+     admin=true;id=randomUUID();
+     await sql('insert into members(id,name,admin) values($1,$2,true)',[id,name]);
+   }else{
+     if(typeof b.code!=='string'||!/^\d{6}$/.test(b.code))fail(400,'Choose a six-digit personal code');
+     const [existing]=await sql('select member,pin_hash,salt from guest_credentials where name_key=$1',[key]);
+     if(existing){
+       if(!eq(pinHash(b.code,existing.salt),existing.pin_hash))fail(403,'Name or personal code incorrect');
+       id=existing.member;
+     }else{
+       id=randomUUID();const salt=randomBytes(16).toString('hex'),hashed=pinHash(b.code,salt);
+       await sql('with m as (insert into members(id,name,admin) values($1,$2,false) returning id) insert into guest_credentials(name_key,member,pin_hash,salt) select $3,id,$4,$5 from m',[id,name,key,hashed,salt]);
+     }
+   }
+   const t=randomBytes(32).toString('hex');
+   await sql("insert into sessions(token,member,expires) values($1,$2,now()+interval '7 days')",[hash(t),id]);
    return {id,name,admin,token:t};
  }
  const u=await auth(req);
@@ -78,8 +97,9 @@ async function route(req){
  fail(404,'Not found');
 }
 export default {async fetch(req){
- const origin=req.headers.get('origin');const allowed=origin&&(/^https:\/\//i.test(origin)||/^http:\/\/localhost(?::\d+)?$/i.test(origin));const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Type':'application/json','Vary':'Origin'};if(allowed)Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS'});
+ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
  try{return new Response(JSON.stringify(await route(req)),{headers})}catch(e){if(!e.status)console.error('Request failed',e.name);return new Response(JSON.stringify({error:e.status?e.message:'Something went wrong'}),{status:e.status||500,headers})}
 }};
+
 
