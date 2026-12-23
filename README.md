@@ -15,3 +15,6 @@ Source prepared; runtime deployment, full security review, and acceptance testin
 For cross-origin hosting set FRONTEND_ORIGIN to the exact Figma Make origin and configure VITE_BACKEND_URL in the frontend. Guest server-issued session bearer tokens are kept in browser sessionStorage, not report data; use HTTPS only. The server-side model key is never sent to the browser.
 
 
+
+## Figma Make deployed backend
+The Neon Function source is in `neon-function/index.mjs`. Use its deployment HTTPS base URL without `/api` or a trailing slash as `VITE_BACKEND_URL`. Its bearer sessions work across separate frontend deployment origins; the database and access codes are server-side. The hosted version currently matches sanitized general text and stores uploaded photos privately; vision processing requires a later privacy-reviewed upload integration. The NVIDIA live key is not configured. Deployment completed but end-to-end behavior has not been tested.
