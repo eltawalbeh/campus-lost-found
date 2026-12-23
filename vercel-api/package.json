@@ -1,0 +1,1 @@
+{"name":"findback-campus-api","private":true,"type":"module","engines":{"node":"24.x"},"dependencies":{"@neondatabase/serverless":"^1.0.0"}}

@@ -3,7 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {Search,MapPin,Bell,Plus,Home,UserRound,Compass,ScanLine,Camera,ShieldCheck,ArrowUpRight,Globe,Wallet,Smartphone,KeyRound,Backpack,Headphones,Package,ChevronLeft,CheckCircle2,X,Settings} from 'lucide-react';
 import './style.css';
 const cats=['Wallets','Electronics','Keys','Bags','Other'],icons=[Wallet,Smartphone,KeyRound,Backpack,Package],arCats=['محافظ','إلكترونيات','مفاتيح','حقائب','أخرى'];
-const base=(import.meta.env.VITE_BACKEND_URL||'https://br-long-flower-bgq09v2t-findback.compute.c-9.eu-central-1.aws.neon.tech').replace(/\/+$/,'');
+const configuredBackend=import.meta.env.VITE_BACKEND_URL;
+const base=(configuredBackend&&!configuredBackend.includes('br-long-flower-bgq09v2t-findback.compute.c-9.eu-central-1.aws.neon.tech')?configuredBackend:'https://findback-campus-api.vercel.app').replace(/\/+$/,'');
 async function api(path,body){let res=await fetch(base+'/api'+path,{method:body===undefined?'GET':'POST',credentials:'omit',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(sessionStorage.getItem('fb_session')?{Authorization:'Bearer '+sessionStorage.getItem('fb_session')}:{})},body:body===undefined?undefined:JSON.stringify(body)});let j=await res.json();if(!res.ok)throw Error(j.error||'Request failed');return j}
 function App(){
 const [ar,S]=useState(false),t=(en,a)=>ar?a:en,[user,U]=useState(null),[tab,T]=useState('home'),[reports,R]=useState([]),[matches,M]=useState([]),[search,Q]=useState(''),[filter,F]=useState('All'),[kind,K]=useState('lost'),[notice,N]=useState(''),[busy,B]=useState(false),[settings,G]=useState(null),[photo,P]=useState(''),[answer,A]=useState({}),[joining,J]=useState(false),[adminMode,AM]=useState(false);

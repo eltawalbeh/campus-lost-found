@@ -18,3 +18,6 @@ For cross-origin hosting set FRONTEND_ORIGIN to the exact Figma Make origin and 
 
 ## Figma Make deployed backend
 The Neon Function source is in `neon-function/index.mjs`. Use its deployment HTTPS base URL without `/api` or a trailing slash as `VITE_BACKEND_URL`. Its bearer sessions work across separate frontend deployment origins; the database and access codes are server-side. The hosted version currently matches sanitized general text and stores uploaded photos privately; vision processing requires a later privacy-reviewed upload integration. The NVIDIA live key is not configured. Deployment completed but end-to-end behavior has not been tested.
+
+## Current Figma Make backend
+The frontend now defaults to https://findback-campus-api.vercel.app (Vercel serverless API using the existing Neon database). A stale prior Neon Functions `VITE_BACKEND_URL` is ignored. Source and deployment config are provided under `vercel-api/`; do not put server-only env in the frontend. Guest identities use personal six-digit PINs hashed server-side; admin sign-in remains separate.

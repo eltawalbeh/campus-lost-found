@@ -1,0 +1,1 @@
+{"rewrites":[{"source":"/api/:route*","destination":"/api/index?route=:route*"}],"functions":{"api/index.mjs":{"maxDuration":60}}}
